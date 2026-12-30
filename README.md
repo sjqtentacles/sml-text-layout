@@ -10,9 +10,11 @@ grapheme-cluster segmentation + East-Asian display width).
 
 The unit of layout is the **grapheme cluster** (UAX #29), so a base character
 plus its combining marks stay together in one cell. A cluster's width in *cells*
-is the sum of `Unicode.width` over its codepoints (combining marks add 0, wide
-CJK characters count as 2); its width in *pixels* is that cell count times the
-font's monospace cell advance. Because everything is integer cell/pixel
+is the largest `Unicode.width` among its codepoints (combining marks are 0, wide
+CJK characters and emoji 2), so an emoji ZWJ sequence, a flag or a symbol with
+U+FE0F is 2 cells; control characters other than tab are 0. Its width in
+*pixels* is that cell count times the font's monospace cell advance. Each
+invalid UTF-8 byte is laid out as U+FFFD (1 cell). Because everything is integer cell/pixel
 arithmetic over a bitmap font, results are exact and **byte-identical across
 MLton and Poly/ML**.
 
@@ -55,14 +57,15 @@ val { width, height, lines } =
 
 ## Layout model
 
-- **Hard breaks.** Text is first split on `\n`; each paragraph wraps
+- **Hard breaks.** Text is first split on `\n` or `\r\n`; each paragraph wraps
   independently (a blank line between two paragraphs is preserved as an empty
   line).
 - **Greedy word wrap.** Each paragraph is packed word-by-word into `maxWidth`
   pixels, breaking at inter-word spaces. A run of spaces between two words is a
   single break opportunity: its spaces are emitted as glyphs when the words stay
   on the same line, and dropped at a wrap boundary (no leading spaces on a
-  continuation line).
+  continuation line). Spaces at the start of a paragraph (indentation) and at
+  its end are kept as far as they fit in `maxWidth`.
 - **Force break.** A single word wider than `maxWidth` is broken between
   grapheme clusters.
 - **Line height.** `lineHeight = NONE` defaults to `Font.height font`; each
@@ -114,7 +117,7 @@ examples/
   demo.sml       wrap a paragraph -> assets/wrapped.png + assets/wrapped.txt
 test/
   harness.sml    shared assertion harness
-  test.sml       width / measure / wrap vectors (19 checks)
+  test.sml       width / measure / wrap vectors (57 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
@@ -124,8 +127,8 @@ CI uses **Variant B** (Poly/ML 5.9.1 from source) to match `sml-font`'s variant
 
 ## Tests
 
-19 deterministic checks: cell and Unicode-aware grapheme widths (ASCII, wide
-CJK = 2 cells, combining mark = 0); multi-line `measure`; and greedy `wrap`
+57 deterministic checks: cell and Unicode-aware grapheme widths (ASCII, wide
+CJK = 2 cells, combining mark = 0, emoji sequences = 2); invalid UTF-8; multi-line `measure`; and greedy `wrap`
 vectors with **exact glyph `(x, y, w)` positions** — single line equals the sum
 of advances, splitting at the expected space, force-breaking an over-long word,
 hard newlines, preserved blank lines, wide-character wrapping, and a custom line
